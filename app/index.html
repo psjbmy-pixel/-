@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 조합 추출기</title>
+<meta name="claude:search" content="한국 로또 6/45 번호 조합 추출기. 홀수 개수, 합계, 연속 번호 같은 모양 조건의 범위를 직접 정해 남는 조합 수를 확인하고, 그 안에서 번호 조합을 뽑거나 번호 6개를 검사한다. 탭으로 나뉜 설정 화면이며 핸드폰 화면에 맞춰져 있다. 로또 번호 생성기, 필터.">
+<meta name="theme-color" content="#1f5fd0">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1c2330; --sub: #5d6778; --line: #dfe3ea; --accent: #1f5fd0; --accent-ink: #ffffff;
+    --ok: #17803d; --bad: #c0392b; --off: #a4acb9; --chip: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --card: #1d2129; --ink: #e8ebf0; --sub: #9aa4b5; --line: #2f3542; --accent: #6ea0ff; --accent-ink: #0d1220; --ok: #5fd08a; --bad: #ff8576; --off: #636c7c; --chip: #272c37; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  header { padding: 18px 20px 8px; max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--sub); font-size: 13px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 0 20px 60px; }
+  .summary { position: sticky; top: 0; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0 14px; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+  .summary .big { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .summary .grow { flex: 1 1 260px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tabs button { border-radius: 999px; }
+  .tabs button.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .tabs .cnt { opacity: .75; font-size: 12px; margin-left: 4px; }
+  section { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  section.active { display: block; }
+  section h2 { font-size: 16px; margin: 0 0 4px; }
+  .row { display: grid; grid-template-columns: 46px minmax(150px, 1.2fr) 280px minmax(150px, 1fr) 96px; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row.off .name, .row.off .hint, .row.off input[type=number] { color: var(--off); }
+  .name b { display: block; }
+  .name small, .hint { color: var(--sub); font-size: 12px; }
+  .range { display: flex; align-items: center; gap: 6px; }
+  input[type=number] { width: 72px; font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); text-align: center; }
+  .switch { position: relative; width: 40px; height: 22px; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; background: var(--off); border-radius: 999px; transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { left: 21px; }
+  .lvs { display: flex; gap: 4px; }
+  .lv.sel { background: var(--chip); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .seg { gap: 4px; flex-wrap: wrap; }
+  .segb, .segm { min-width: 34px; padding: 5px 0; border-radius: 6px; font-weight: 700; }
+  .segb.sel, .segm.sel { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .row.off .segb.sel, .row.off .segm.sel { background: var(--off); border-color: var(--off); }
+  .line { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .grid45 { display: grid; grid-template-columns: repeat(7, 46px); gap: 8px; margin: 12px 0; }
+  .ball { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  .b1 { background: #e0a200; } .b2 { background: #2f7fd6; } .b3 { background: #d9483b; } .b4 { background: #6b7480; } .b5 { background: #3f9d4a; }
+  .ball.sm { width: 30px; height: 30px; font-size: 13px; }
+  .pick { width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; padding: 0; }
+  .pick.fix { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .pick.ex { background: transparent; color: var(--off); text-decoration: line-through; border-style: dashed; }
+  .ticket { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .ticket .meta { color: var(--sub); font-size: 13px; margin-left: 8px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .ok { color: var(--ok); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; } .muted { color: var(--sub); }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+  th { color: var(--sub); font-weight: 600; font-size: 12px; }
+  .note { background: var(--chip); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--sub); margin: 8px 0; }
+  details { border-top: 1px solid var(--line); padding: 9px 0; margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; }
+  .tablewrap { overflow-x: auto; }
+  @media (max-width: 720px) {
+    body { font-size: 15px; -webkit-text-size-adjust: 100%; }
+    header { padding: 12px 12px 4px; } h1 { font-size: 18px; }
+    main { padding: 0 10px 80px; }
+    button { min-height: 38px; touch-action: manipulation; }
+    button.small { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+    input[type=number] { font-size: 16px; padding: 7px 4px; width: 64px; }
+    .summary { padding: 8px 10px; gap: 6px 10px; margin: 6px 0 10px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+    .summary .grow { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+    .summary .big { font-size: 19px; }
+    .summary .bulk { display: flex; gap: 6px; width: 100%; }
+    .summary .bulk .sub { display: none; }
+    .summary .bulk button { flex: 1 1 0; padding: 4px 0; min-height: 34px; font-size: 13px; white-space: nowrap; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; margin: 0 -10px 8px; padding-left: 10px; padding-right: 10px; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { flex: 0 0 auto; white-space: nowrap; }
+    section { padding: 12px 10px; }
+    .row { grid-template-columns: 44px 1fr auto; grid-template-areas: "sw name lv" "range range range" "hint hint hint"; gap: 6px 8px; padding: 11px 0; }
+    .row > .switch { grid-area: sw; align-self: start; margin-top: 2px; } .row > .name { grid-area: name; } .row > .range { grid-area: range; } .row > .hint { grid-area: hint; } .row > .lvs { grid-area: lv; align-self: start; }
+    .segb, .segm { min-width: 40px; min-height: 40px; font-size: 16px; }
+    .line { gap: 10px; }
+    .line > div { flex: 1 1 0; min-width: 0; }
+    .grid45 { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .pick { width: auto; height: auto; aspect-ratio: 1; font-size: 16px; }
+    .ticket { gap: 5px; } .ticket .meta { margin-left: 0; flex: 1 1 100%; }
+    .chk { width: 46px !important; }
+    table { font-size: 13px; } th, td { padding: 6px 4px; }
+    th:first-child, td:first-child { display: none; } th:last-child, td:last-child { white-space: nowrap; }
+    #t-gen .line label { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; }
+    #t-gen .line button { flex: 1 1 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>로또 조합 추출기</h1>
+  <div class="sub" id="basis"></div>
+</header>
+<main>
+  <div class="summary">
+    <div class="grow">
+      <div class="sub">현재 설정으로 남는 조합</div>
+      <div><span class="big" id="remain">–</span> <span class="sub" id="remainSub"></span></div>
+    </div>
+    <div class="bulk">
+      <div class="sub">범위 한꺼번에 맞추기 (조건별로는 오른쪽 80% · 70% 버튼)</div>
+      <button id="p80">80% 범위</button>
+      <button id="p70">70% 범위</button>
+      <button id="allOn">모두 켜기</button>
+      <button id="allOff">모두 끄기</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <section id="t-base"><h2>기본 모양 조건</h2><div class="sub">조건마다 최소~최대 범위를 입력하거나, "몇 개 이상이면 제외"를 숫자로 선택합니다. 왼쪽 스위치는 그 조건을 아예 쓰지 않을 때만 끕니다.</div><div id="list-base"></div></section>
+  <section id="t-extra"><h2>추가 모양 조건</h2><div class="sub">번호의 자리별 위치, 간격, 용지 배치에 관한 조건입니다.</div><div id="list-extra"></div></section>
+  <section id="t-dyn"><h2>직전 회차 조건</h2><div class="sub" id="dynInfo"></div><div id="list-dyn"></div>
+    <details><summary>새 회차 번호 직접 넣기</summary>
+      <div class="hint" id="manInfo"></div>
+      <div class="line" id="manInputs"></div>
+      <div class="hint" id="manMsg"></div>
+    </details></section>
+  <section id="t-ex">
+    <h2>제외 조건</h2>
+    <div class="sub">범위로 표현할 수 없는 항목만 스위치로 둡니다. 연속 번호, 한 구간 몰림, 같은 끝수는 기본 모양 탭에서 "몇 개 이상이면 제외"를 숫자로 선택합니다.</div>
+    <div id="list-extreme"></div>
+    <div class="line"><label class="switch"><input type="checkbox" id="popOn"><span></span></label>
+      <div><b>인기 조합 제외</b><div class="hint">사람들이 많이 고르는 쪽부터 상위 <input type="number" id="popPct" min="0" max="95" step="5">% 를 뺍니다. (한국 당첨자 수 데이터 기준)</div></div></div>
+    <div class="line"><label class="switch"><input type="checkbox" id="pastOn"><span></span></label>
+      <div><b>과거 1등 번호와 비슷한 조합 제외</b><div class="hint">과거 한국 1등 번호와 <input type="number" id="pastK" min="3" max="6">개 이상 같은 조합을 뺍니다.</div></div></div>
+  </section>
+  <section id="t-num">
+    <h2>번호 고정 · 제외</h2>
+    <div class="sub">번호를 누를 때마다 보통 → <b>고정</b>(반드시 포함) → <s>제외</s>(절대 포함 안 함) → 보통 순서로 바뀝니다. 고정은 최대 5개입니다.</div>
+    <div class="grid45" id="grid"></div>
+    <div id="numInfo" class="sub"></div>
+    <button id="numClear" class="small">모두 보통으로</button>
+  </section>
+  <section id="t-gen">
+    <h2>추출</h2>
+    <div class="line">
+      <label>뽑을 장수 <input type="number" id="tickets" min="1" max="50"></label>
+      <label>장끼리 겹쳐도 되는 번호 수 <input type="number" id="maxShare" min="0" max="5"></label>
+      <button class="primary" id="go">조합 추출</button>
+      <button id="copy">결과 복사</button>
+    </div>
+    <div class="hint">겹침 0은 모든 장의 번호가 서로 다르다는 뜻입니다. 고정 번호는 겹침 계산에서 뺍니다.</div>
+    <div id="result"></div>
+  </section>
+  <section id="t-chk">
+    <h2>번호 검사</h2>
+    <div class="sub">번호 6개를 넣으면 조건별 값과 통과 여부를 보여줍니다.</div>
+    <div class="line" id="chkInputs"></div>
+    <div id="chkOut"></div>
+  </section>
+</main>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+"use strict";
+const D = LOTTO_DATA, E = LottoEngine;
+const DRAWS_KEY = "lotto-extra-draws-v1";
+// draws fetched earlier and kept in this browser are added on top of the ones shipped in data.js
+function mergeDraws(list) {
+  let added = 0;
+  list.slice().sort((a, b) => a[0] - b[0]).forEach((d) => { if (d[0] === D.draws[D.draws.length - 1][0] + 1 && d.length === 9) { D.draws.push(d); added++; } });
+  return added;
+}
+try { mergeDraws(JSON.parse(localStorage.getItem(DRAWS_KEY)) || []); } catch (e) {}
+const builtIn = LOTTO_DATA.meta.latest.no;
+let ctx = E.buildContext(D);
+const $ = (id) => document.getElementById(id);
+const KEY = "lotto-draft-settings-v3";
+let S = load();
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.cond && E.CONDITIONS.every((c) => s.cond[c.key] && (!c.multi || Array.isArray(s.cond[c.key].vals)))) return s; } catch (e) {}
+  return E.defaultSettings(D, 80);
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const fmt = (n) => n.toLocaleString("ko-KR");
+const ballClass = (n) => "b" + (Math.floor((n - 1) / 10) + 1);
+const ballHtml = (n, sm) => `<span class="ball ${ballClass(n)}${sm ? " sm" : ""}">${n}</span>`;
+
+// ---------- header ----------
+let syncMsg = "";
+function drawHeader() {
+  const L = ctx.latest;
+  $("basis").innerHTML = `범위 기준: 6/45 로또 ${fmt(D.meta.pooledDraws)}회 합산 (${Object.entries(D.meta.sources).map(([k, v]) => k + " " + fmt(v)).join(", ")})<br>최신 반영 회차: 한국 <b>${L[0]}회</b> (${L[1].slice(0, 4)}-${L[1].slice(4, 6)}-${L[1].slice(6)}) ${L.slice(2, 8).map((n) => ballHtml(n, true)).join(" ")} <button class="small" id="syncBtn">최신 회차 확인</button> <span id="syncMsg">${syncMsg}</span>`;
+  $("dynInfo").innerHTML = `직전 회차(${L[0]}회) 번호 ${L.slice(2, 8).join(", ")} 와 최근 10회를 기준으로 계산합니다. 다음 회차(${L[0] + 1}회)용 조건입니다.`;
+}
+drawHeader();
+// ask the official site for draws newer than the latest one held
+async function syncDraws() {
+  syncMsg = "확인 중…"; drawHeader();
+  try {
+    const last = D.draws[D.draws.length - 1][0];
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    const res = await fetch(`https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchStrLtEpsd=${last + 1}&srchEndLtEpsd=9999`, { signal: ctl.signal, cache: "no-store" });
+    clearTimeout(timer);
+    const list = ((await res.json()).data || {}).list || [];
+    const rows = list.filter((x) => x.ltEpsd > last && x.tm1WnNo).map((x) => [x.ltEpsd, String(x.ltRflYmd), ...[x.tm1WnNo, x.tm2WnNo, x.tm3WnNo, x.tm4WnNo, x.tm5WnNo, x.tm6WnNo].sort((a, b) => a - b), x.bnsWnNo]);
+    const ok = rows.every((r) => r.length === 9 && r.slice(2).every((n) => Number.isInteger(n) && n >= 1 && n <= 45) && new Set(r.slice(2, 8)).size === 6);
+    const added = ok ? mergeDraws(rows) : 0;
+    if (added) {
+      storeExtra();
+      ctx = E.buildContext(D); syncMsg = `새 회차 ${added}개를 반영했습니다.`; drawHeader(); drawManual(); changed();
+    } else { syncMsg = ok ? "이미 최신입니다." : "받은 자료 형식이 달라 반영하지 않았습니다."; drawHeader(); }
+  } catch (e) { syncMsg = "새 회차를 자동으로 받지 못했습니다. '직전 회차' 탭 아래에서 직접 넣을 수 있습니다."; drawHeader(); }
+}
+document.addEventListener("click", (e) => { if (e.target.id === "syncBtn") syncDraws(); });
+// manual entry, for when the official site cannot be reached from where the page is opened
+function storeExtra() { try { localStorage.setItem(DRAWS_KEY, JSON.stringify(D.draws.filter((d) => d[0] > builtIn))); } catch (e) {} }
+function drawManual() {
+  const last = D.draws[D.draws.length - 1][0], extra = last - builtIn;
+  $("manInfo").innerHTML = `자동으로 받아지지 않을 때 <b>${last + 1}회</b> 1등 번호 6개를 넣으면 직전 회차 조건이 그 번호 기준으로 바뀝니다.` + (extra > 0 ? ` 지금 기본 자료(${builtIn}회) 뒤에 ${extra}개 회차가 추가되어 있습니다.` : "");
+  if (!$("manInputs").children.length) $("manInputs").innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<input type="number" class="man chk" min="1" max="45" placeholder="${i + 1}">`).join("") + '<button id="manGo" class="primary">반영</button><button id="manUndo" class="small">추가한 회차 지우기</button>';
+}
+document.addEventListener("click", (e) => {
+  if (e.target.id === "manGo") {
+    const c = [...new Set([...document.querySelectorAll(".man")].map((x) => x.valueAsNumber).filter((x) => Number.isInteger(x) && x >= 1 && x <= 45))].sort((a, b) => a - b);
+    if (c.length !== 6) { $("manMsg").textContent = "서로 다른 1~45 번호 6개를 넣어 주세요."; return; }
+    const t = new Date(), ymd = "" + t.getFullYear() + String(t.getMonth() + 1).padStart(2, "0") + String(t.getDate()).padStart(2, "0");
+    const no = D.draws[D.draws.length - 1][0] + 1;
+    mergeDraws([[no, ymd, ...c, 0]]); storeExtra(); ctx = E.buildContext(D);
+    document.querySelectorAll(".man").forEach((x) => (x.value = ""));
+    drawHeader(); drawManual(); $("manMsg").textContent = `${no}회 번호를 반영했습니다.`; changed();
+  }
+  if (e.target.id === "manUndo") {
+    while (D.draws[D.draws.length - 1][0] > builtIn) D.draws.pop();
+    storeExtra(); ctx = E.buildContext(D); drawHeader(); drawManual(); $("manMsg").textContent = "추가한 회차를 지웠습니다."; changed();
+  }
+});
+
+// ---------- tabs ----------
+const TABS = [["base", "기본 모양"], ["extra", "추가 모양"], ["dyn", "직전 회차"], ["ex", "제외 조건"], ["num", "번호 고정·제외"], ["gen", "추출"], ["chk", "번호 검사"]];
+function drawTabs(active) {
+  const on = (g) => E.CONDITIONS.filter((c) => c.group === g && S.cond[c.key].on).length, all = (g) => E.CONDITIONS.filter((c) => c.group === g).length;
+  const cnt = { base: `${on("base")}/${all("base")}`, extra: `${on("extra")}/${all("extra")}`, dyn: `${on("dyn")}/${all("dyn")}`,
+    ex: `${E.EXTREMES.filter((e) => S.extreme[e.key]).length + (S.pop.on ? 1 : 0) + (S.past.on ? 1 : 0)}/${E.EXTREMES.length + 2}`,
+    num: S.fixed.length || S.excluded.length ? `고정 ${S.fixed.length} · 제외 ${S.excluded.length}` : "" };
+  $("tabs").innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" class="${k === active ? "active" : ""}">${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</button>`).join("");
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === "t-" + active));
+}
+let activeTab = "base";
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { activeTab = b.dataset.t; drawTabs(activeTab); } });
+
+// ---------- condition rows ----------
+function setLv(c, lv) { const r = D.ranges[c.key], k = S.cond[c.key]; k.lo = r["lo" + lv]; k.hi = r["hi" + lv]; if (c.multi) k.vals = E.span(k.lo, k.hi); }
+function isLv(c, k, lv) { const r = D.ranges[c.key]; return k.lo === r["lo" + lv] && k.hi === r["hi" + lv] && (!c.multi || k.vals.join() === E.span(k.lo, k.hi).join()); }
+function drawConditions() {
+  for (const g of ["base", "extra", "dyn"]) {
+    $("list-" + g).innerHTML = E.CONDITIONS.filter((c) => c.group === g).map((c) => {
+      const k = S.cond[c.key], r = D.ranges[c.key];
+      return `<div class="row ${k.on ? "" : "off"}" data-k="${c.key}">
+        <label class="switch"><input type="checkbox" class="on" ${k.on ? "checked" : ""}><span></span></label>
+        <div class="name"><b>${c.label}</b><small>${c.desc}</small></div>
+        ${c.multi ? `<div class="range seg">${E.span(r.min, r.max).map((n) => `<button class="segm ${k.vals.includes(n) ? "sel" : ""}" data-n="${n}">${n}</button>`).join("")}</div>
+        <div class="hint"><b>${k.vals.join(", ")}개인 조합만 남김</b><br>80% 범위 기준 ${E.span(r.lo80, r.hi80).join(", ")} · 70% 범위 기준 ${E.span(r.lo70, r.hi70).join(", ")}</div>`
+        : c.pick ? `<div class="range seg">${Array.from({ length: r.max - r.min }, (_, i) => r.min + 1 + i).map((n) => `<button class="segb ${k.hi + 1 === n ? "sel" : ""}" data-n="${n}">${n}</button>`).join("")}</div>
+        <div class="hint"><b>${k.hi + 1 > r.max ? "제외 없음" : (k.hi + 1) + c.pick}</b><br>80% 범위 기준 ${r.hi80 + 1}${c.pick.replace("이면 제외", "").replace("몰리면 제외", "")} · 70% 범위 기준 ${r.hi70 + 1}개 이상</div>`
+        : `<div class="range"><input type="number" class="lo" value="${k.lo}" min="${r.min}" max="${r.max}"> ~ <input type="number" class="hi" value="${k.hi}" min="${r.min}" max="${r.max}"></div>
+        <div class="hint">80% 범위 ${r.lo80}~${r.hi80} · 70% 범위 ${r.lo70}~${r.hi70}<br>가능한 값 ${r.min}~${r.max}</div>`}
+        <div class="lvs"><button class="small lv ${isLv(c, k, 80) ? "sel" : ""}" data-lv="80">80%</button><button class="small lv ${isLv(c, k, 70) ? "sel" : ""}" data-lv="70">70%</button></div></div>`;
+    }).join("");
+  }
+  $("list-extreme").innerHTML = E.EXTREMES.map((e) => `<div class="line"><label class="switch"><input type="checkbox" data-e="${e.key}" ${S.extreme[e.key] ? "checked" : ""}><span></span></label><div><b>${e.label}</b><div class="hint">${e.desc}</div></div></div>`).join("");
+  $("popOn").checked = S.pop.on; $("popPct").value = S.pop.pct; $("pastOn").checked = S.past.on; $("pastK").value = S.past.match;
+  $("tickets").value = S.tickets; $("maxShare").value = S.maxShare;
+}
+document.querySelector("main").addEventListener("input", (e) => {
+  const row = e.target.closest(".row");
+  if (row) {
+    const k = S.cond[row.dataset.k], r = D.ranges[row.dataset.k];
+    if (e.target.classList.contains("on")) { k.on = e.target.checked; row.classList.toggle("off", !k.on); }
+    const clamp = (v, d) => (Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, Math.round(v))) : d);
+    if (e.target.classList.contains("lo")) k.lo = clamp(e.target.valueAsNumber, k.lo);
+    if (e.target.classList.contains("hi")) k.hi = clamp(e.target.valueAsNumber, k.hi);
+  } else if (e.target.dataset.e) S.extreme[e.target.dataset.e] = e.target.checked;
+  else if (e.target.id === "popOn") S.pop.on = e.target.checked;
+  else if (e.target.id === "popPct") S.pop.pct = Math.min(95, Math.max(0, e.target.valueAsNumber || 0));
+  else if (e.target.id === "pastOn") S.past.on = e.target.checked;
+  else if (e.target.id === "pastK") S.past.match = Math.min(6, Math.max(3, e.target.valueAsNumber || 5));
+  else if (e.target.id === "tickets") { S.tickets = Math.min(50, Math.max(1, e.target.valueAsNumber || 1)); save(); return; }
+  else if (e.target.id === "maxShare") { S.maxShare = Math.min(5, Math.max(0, e.target.valueAsNumber || 0)); save(); return; }
+  else return;
+  changed();
+});
+document.querySelector("main").addEventListener("click", (e) => {
+  if (e.target.classList.contains("segm")) {
+    const k0 = S.cond[e.target.closest(".row").dataset.k], n0 = +e.target.dataset.n;
+    if (k0.vals.includes(n0)) { if (k0.vals.length > 1) k0.vals = k0.vals.filter((x) => x !== n0); } else k0.vals = k0.vals.concat(n0).sort((a, b) => a - b);
+    k0.on = true; drawConditions(); changed(); return;
+  }
+  if (e.target.classList.contains("segb")) {
+    const row0 = e.target.closest(".row"), r0 = D.ranges[row0.dataset.k];
+    S.cond[row0.dataset.k] = { on: true, lo: r0.min, hi: +e.target.dataset.n - 1 }; drawConditions(); changed(); return;
+  }
+  if (!e.target.classList.contains("lv")) return;
+  const key = e.target.closest(".row").dataset.k, c = E.CONDITIONS.find((x) => x.key === key);
+  setLv(c, +e.target.dataset.lv); S.cond[key].on = true; drawConditions(); changed();
+});
+function preset(lv) { E.CONDITIONS.forEach((c) => { setLv(c, lv); S.cond[c.key].on = !c.optional; }); S.level = lv; drawConditions(); changed(); }
+$("p80").onclick = () => preset(80); $("p70").onclick = () => preset(70);
+function setAll(v) { E.CONDITIONS.forEach((c) => (S.cond[c.key].on = v)); E.EXTREMES.forEach((e) => (S.extreme[e.key] = v)); S.pop.on = v; S.past.on = v; drawConditions(); changed(); }
+$("allOn").onclick = () => setAll(true); $("allOff").onclick = () => setAll(false);
+
+// ---------- number grid ----------
+function drawGrid() {
+  let h = ""; for (let n = 1; n <= 45; n++) h += `<button class="pick ${S.fixed.includes(n) ? "fix" : S.excluded.includes(n) ? "ex" : ""}" data-n="${n}">${n}</button>`;
+  $("grid").innerHTML = h;
+  $("numInfo").textContent = `고정 ${S.fixed.length}개${S.fixed.length ? " (" + S.fixed.join(", ") + ")" : ""} · 제외 ${S.excluded.length}개${S.excluded.length ? " (" + S.excluded.join(", ") + ")" : ""}`;
+}
+$("grid").addEventListener("click", (e) => {
+  const b = e.target.closest(".pick"); if (!b) return; const n = +b.dataset.n;
+  if (S.fixed.includes(n)) { S.fixed = S.fixed.filter((x) => x !== n); S.excluded.push(n); }
+  else if (S.excluded.includes(n)) S.excluded = S.excluded.filter((x) => x !== n);
+  else if (S.fixed.length < 5) S.fixed.push(n); else S.excluded.push(n);
+  S.fixed.sort((a, b) => a - b); S.excluded.sort((a, b) => a - b); drawGrid(); changed();
+});
+$("numClear").onclick = () => { S.fixed = []; S.excluded = []; drawGrid(); changed(); };
+
+// ---------- remaining count: quick estimate, then exact ----------
+let job = 0;
+function changed() {
+  save(); drawTabs(activeTab);
+  const my = ++job;
+  $("remain").textContent = "계산 중…"; $("remainSub").textContent = "";
+  setTimeout(() => {
+    if (my !== job) return;
+    const est = E.estimate(S, ctx, 60000);
+    $("remain").textContent = "약 " + fmt(est.remain) + "개"; $("remainSub").textContent = "정확한 수 계산 중…";
+    const st = E.exactCounter(S, ctx);
+    (function tick() {
+      if (my !== job) return;
+      st.step(250000);
+      if (!st.finished) { $("remainSub").textContent = `정확한 수 계산 중… ${Math.round((100 * st.done) / Math.max(1, st.total))}%`; setTimeout(tick, 0); return; }
+      $("remain").textContent = fmt(st.count) + "개";
+      $("remainSub").textContent = `전체 8,145,060개의 ${((100 * st.count) / 8145060).toFixed(st.count < 81450 ? 3 : 2)}%` + (S.fixed.length || S.excluded.length ? ` · 고정/제외 적용 대상 ${fmt(st.total)}개 중` : "");
+    })();
+  }, 200);
+}
+
+// ---------- extraction ----------
+let lastTickets = [];
+$("go").onclick = () => {
+  $("result").innerHTML = '<div class="note">추출 중…</div>';
+  setTimeout(() => {
+    const g = E.generate(S, ctx); lastTickets = g.tickets;
+    let h = g.tickets.map((c, i) => {
+      const r = E.inspect(c, S, ctx), f = r.f;
+      return `<div class="ticket"><span class="muted">${String.fromCharCode(65 + (i % 26))}</span> ${c.map((n) => ballHtml(n)).join(" ")}
+        <span class="meta">합계 ${f[E.IDX.sum]} · 홀수 ${f[E.IDX.odd]} · AC ${f[E.IDX.ac]} · 인기 순위 하위 ${r.popPct.toFixed(0)}%</span></div>`;
+    }).join("");
+    if (g.exhausted) h += `<div class="note">조건에 맞는 조합을 ${g.tickets.length}장까지만 찾았습니다. 장끼리 겹침 허용 수를 늘리거나 조건을 넓혀 보세요.</div>`;
+    $("result").innerHTML = h || '<div class="note">조건에 맞는 조합이 없습니다.</div>';
+  }, 30);
+};
+$("copy").onclick = () => { const t = lastTickets.map((c) => c.join(", ")).join("\n"); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => ($("copy").textContent = "복사됨"), () => {}); setTimeout(() => ($("copy").textContent = "결과 복사"), 1500); };
+
+// ---------- inspector ----------
+$("chkInputs").innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<input type="number" class="chk" min="1" max="45" placeholder="${i + 1}">`).join("") + '<button id="chkGo" class="primary">검사</button><button id="chkLast" class="small">직전 1등 번호 넣기</button>';
+function runCheck() {
+  const v = [...document.querySelectorAll("#chkInputs .chk")].map((x) => x.valueAsNumber).filter((x) => x >= 1 && x <= 45);
+  const c = [...new Set(v)].sort((a, b) => a - b);
+  if (c.length !== 6) { $("chkOut").innerHTML = '<div class="note">서로 다른 1~45 번호 6개를 넣어 주세요.</div>'; return; }
+  const r = E.inspect(c, S, ctx), G = { base: "기본", extra: "추가", dyn: "직전 회차" };
+  let h = `<p>${c.map((n) => ballHtml(n)).join(" ")} → ${r.ok ? '<span class="ok">현재 설정 통과</span>' : '<span class="bad">현재 설정 탈락</span>'}</p><div class="tablewrap"><table><tr><th>구분</th><th>조건</th><th>값</th><th>설정 범위</th><th>결과</th></tr>`;
+  h += r.rows.map((x) => `<tr><td class="muted">${G[x.group]}</td><td>${x.label}</td><td>${x.value}</td><td>${x.vals ? x.vals.join(", ") : x.lo + "~" + x.hi}</td><td>${!x.on ? '<span class="muted">꺼짐' + (x.pass ? "" : " (범위 밖)") + "</span>" : x.pass ? '<span class="ok">통과</span>' : '<span class="bad">탈락</span>'}</td></tr>`).join("");
+  h += r.ext.map((x) => `<tr><td class="muted">제외</td><td>${x.label}</td><td>${x.hit ? "해당" : "해당 없음"}</td><td></td><td>${!x.on ? '<span class="muted">꺼짐</span>' : x.hit ? '<span class="bad">탈락</span>' : '<span class="ok">통과</span>'}</td></tr>`).join("");
+  const popFail = r.popPct >= 100 - S.pop.pct;
+  h += `<tr><td class="muted">제외</td><td>인기 조합</td><td>인기 순위 하위 ${r.popPct.toFixed(0)}%</td><td>상위 ${S.pop.pct}% 제외</td><td>${!S.pop.on ? '<span class="muted">꺼짐</span>' : popFail ? '<span class="bad">탈락</span>' : '<span class="ok">통과</span>'}</td></tr>`;
+  h += `<tr><td class="muted">제외</td><td>과거 1등 번호와 일치</td><td>최대 ${r.pastMatch}개</td><td>${S.past.match}개 이상 제외</td><td>${!S.past.on ? '<span class="muted">꺼짐</span>' : r.pastMatch >= S.past.match ? '<span class="bad">탈락</span>' : '<span class="ok">통과</span>'}</td></tr></table></div>`;
+  $("chkOut").innerHTML = h;
+}
+document.addEventListener("click", (e) => {
+  if (e.target.id === "chkGo") runCheck();
+  if (e.target.id === "chkLast") { document.querySelectorAll("#chkInputs .chk").forEach((x, i) => (x.value = ctx.latest[2 + i])); runCheck(); }
+});
+
+drawConditions(); drawGrid(); drawManual(); drawTabs(activeTab); changed(); syncDraws();
+</script>
+</body>
+</html>
